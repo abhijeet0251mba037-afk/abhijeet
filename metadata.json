@@ -1,0 +1,6 @@
+{
+  "name": "ExportMitra",
+  "description": "Your Gateway to Global Markets — export documentation checklists, RoDTEP estimation, Amazon Global Selling onboarding, shipping comparison, and order management for Indian handicraft and textile MSMEs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

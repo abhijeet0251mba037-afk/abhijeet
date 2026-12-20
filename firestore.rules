@@ -1,0 +1,233 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny safety net for all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isStringBounded(data.businessName, 0, 120)
+        && isStringBounded(data.ownerName, 0, 100)
+        && isStringBounded(data.email, 0, 160)
+        && isStringBounded(data.phone, 0, 30)
+        && isStringBounded(data.city, 0, 80)
+        && isStringBounded(data.gstNumber, 0, 20)
+        && isStringBounded(data.iecNumber, 0, 20)
+        && isBoundedStringList(data.selectedMarketplaces, 10)
+        && isBoundedStringList(data.completedOnboardingSteps, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExportOrder(data, userId) {
+      return data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isStringBounded(data.orderCode, 3, 32)
+        && isStringBounded(data.productName, 2, 120)
+        && isStringBounded(data.category, 2, 60)
+        && isStringBounded(data.destinationCountry, 2, 60)
+        && data.orderValueInr is number
+        && data.orderValueInr >= 0
+        && data.orderValueInr <= 1000000000
+        && data.quantity is number
+        && data.quantity >= 1
+        && data.quantity <= 1000000
+        && isStringBounded(data.buyerName, 2, 120)
+        && isStringBounded(data.hsCode, 0, 20)
+        && isStringBounded(data.shipmentDate, 0, 20)
+        && data.docStatus in ['Completed', 'Pending', 'In Review']
+        && data.shipmentStatus in ['Preparing', 'Customs Clearance', 'In Transit', 'Delivered']
+        && isBoundedStringList(data.completedDocs, 10)
+        && isBoundedStringList(data.notRequiredDocs, 10)
+        && isStringBounded(data.notes, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRodtepCalculation(data, userId) {
+      return data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isStringBounded(data.category, 2, 60)
+        && data.exportValueInr is number
+        && data.exportValueInr >= 0
+        && data.exportValueInr <= 1000000000
+        && data.ratePercent is number
+        && data.ratePercent >= 0
+        && data.ratePercent <= 100
+        && data.estimatedBenefitInr is number
+        && data.estimatedBenefitInr >= 0
+        && data.estimatedBenefitInr <= 1000000000
+        && isStringBounded(data.note, 0, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Owner-only user business profile (PII isolated per user; listing prohibited)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && incoming().keys().hasAll([
+          'ownerId', 'businessName', 'ownerName', 'email', 'phone',
+          'city', 'gstNumber', 'iecNumber', 'selectedMarketplaces',
+          'completedOnboardingSteps', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'businessName', 'ownerName', 'email', 'phone',
+          'city', 'gstNumber', 'iecNumber', 'selectedMarketplaces',
+          'completedOnboardingSteps', 'createdAt', 'updatedAt'
+        ])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update business profile details
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'businessName', 'ownerName', 'email', 'phone',
+            'city', 'gstNumber', 'iecNumber', 'updatedAt'
+          ])
+          // Action: Update Amazon Global Selling onboarding progress
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'selectedMarketplaces', 'completedOnboardingSteps', 'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+
+      // Owner-only export orders and documentation checklist progress
+      match /orders/{orderId} {
+        allow get: if isValidId(userId) && isValidId(orderId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(orderId)
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'orderCode', 'productName', 'category', 'destinationCountry',
+            'orderValueInr', 'quantity', 'buyerName', 'hsCode', 'shipmentDate',
+            'docStatus', 'shipmentStatus', 'completedDocs', 'notRequiredDocs',
+            'notes', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'orderCode', 'productName', 'category', 'destinationCountry',
+            'orderValueInr', 'quantity', 'buyerName', 'hsCode', 'shipmentDate',
+            'docStatus', 'shipmentStatus', 'completedDocs', 'notRequiredDocs',
+            'notes', 'createdAt', 'updatedAt'
+          ])
+          && isValidExportOrder(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(orderId)
+          && isVerifiedOwner(userId)
+          && isValidExportOrder(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update documentation checklist progress
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'completedDocs', 'notRequiredDocs', 'docStatus', 'updatedAt'
+            ])
+            // Action: Update order status or notes
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'shipmentStatus', 'docStatus', 'notes', 'updatedAt'
+            ])
+            // Action: Edit core order details
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'productName', 'category', 'destinationCountry', 'orderValueInr',
+              'quantity', 'buyerName', 'hsCode', 'shipmentDate', 'notes', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(orderId) && isVerifiedOwner(userId);
+      }
+
+      // Owner-only saved RoDTEP benefit estimates
+      match /rodtepCalculations/{calcId} {
+        allow get: if isValidId(userId) && isValidId(calcId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(calcId)
+          && isVerifiedOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId', 'category', 'exportValueInr', 'ratePercent',
+            'estimatedBenefitInr', 'note', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'category', 'exportValueInr', 'ratePercent',
+            'estimatedBenefitInr', 'note', 'createdAt', 'updatedAt'
+          ])
+          && isValidRodtepCalculation(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(calcId)
+          && isVerifiedOwner(userId)
+          && isValidRodtepCalculation(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'exportValueInr', 'ratePercent',
+            'estimatedBenefitInr', 'note', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(calcId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

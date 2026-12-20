@@ -1,0 +1,277 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "MSME exporter business profile and Amazon Global Selling onboarding progress (private PII, owner-only access).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Registered MSME business name.",
+          "maxLength": 120
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Proprietor or primary contact name.",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Business contact email address.",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "description": "Business phone number.",
+          "maxLength": 30
+        },
+        "city": {
+          "type": "string",
+          "description": "Indian city or hub where the business operates.",
+          "maxLength": 80
+        },
+        "gstNumber": {
+          "type": "string",
+          "description": "15-character GSTIN registration number.",
+          "maxLength": 20
+        },
+        "iecNumber": {
+          "type": "string",
+          "description": "10-character DGFT Importer Exporter Code.",
+          "maxLength": 20
+        },
+        "selectedMarketplaces": {
+          "type": "array",
+          "description": "Amazon Global Selling target marketplace codes (max 10)."
+        },
+        "completedOnboardingSteps": {
+          "type": "array",
+          "description": "Completed onboarding step IDs (max 10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "businessName",
+        "ownerName",
+        "email",
+        "phone",
+        "city",
+        "gstNumber",
+        "iecNumber",
+        "selectedMarketplaces",
+        "completedOnboardingSteps",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExportOrder": {
+      "title": "ExportOrder",
+      "description": "An MSME export order with documentation checklist status and shipment progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderCode": {
+          "type": "string",
+          "description": "Human-readable order code such as EXP-2026-101.",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "productName": {
+          "type": "string",
+          "description": "Name of the exported handicraft or textile product.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "description": "Product category.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "destinationCountry": {
+          "type": "string",
+          "description": "Destination country.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "orderValueInr": {
+          "type": "number",
+          "description": "Declared export order value in INR."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Unit quantity in the order."
+        },
+        "buyerName": {
+          "type": "string",
+          "description": "International buyer or consignee name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "hsCode": {
+          "type": "string",
+          "description": "Optional Harmonized System code.",
+          "maxLength": 20
+        },
+        "shipmentDate": {
+          "type": "string",
+          "description": "Target shipment date in YYYY-MM-DD format.",
+          "maxLength": 20
+        },
+        "docStatus": {
+          "type": "string",
+          "enum": ["Completed", "Pending", "In Review"],
+          "description": "Overall export documentation readiness status."
+        },
+        "shipmentStatus": {
+          "type": "string",
+          "enum": ["Preparing", "Customs Clearance", "In Transit", "Delivered"],
+          "description": "Current shipment stage."
+        },
+        "completedDocs": {
+          "type": "array",
+          "description": "Document checklist IDs marked Completed (max 10)."
+        },
+        "notRequiredDocs": {
+          "type": "array",
+          "description": "Document checklist IDs marked Not Required / To Be Verified (max 10)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional exporter notes.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "orderCode",
+        "productName",
+        "category",
+        "destinationCountry",
+        "orderValueInr",
+        "quantity",
+        "buyerName",
+        "hsCode",
+        "shipmentDate",
+        "docStatus",
+        "shipmentStatus",
+        "completedDocs",
+        "notRequiredDocs",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RodtepCalculation": {
+      "title": "RodtepCalculation",
+      "description": "A saved user-entered RoDTEP benefit estimate record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "description": "Product category selected for estimation.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "exportValueInr": {
+          "type": "number",
+          "description": "Export value in INR."
+        },
+        "ratePercent": {
+          "type": "number",
+          "description": "User-entered applicable RoDTEP rate percentage."
+        },
+        "estimatedBenefitInr": {
+          "type": "number",
+          "description": "Computed estimated benefit in INR."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional label or reference note.",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "category",
+        "exportValueInr",
+        "ratePercent",
+        "estimatedBenefitInr",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only MSME business profile and Amazon Global Selling onboarding state."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/ExportOrder"
+      },
+      "description": "Owner-only export orders and their guided document checklist progress."
+    },
+    "/users/{userId}/rodtepCalculations/{calcId}": {
+      "schema": {
+        "$ref": "#/entities/RodtepCalculation"
+      },
+      "description": "Owner-only saved RoDTEP benefit estimates."
+    }
+  }
+}
